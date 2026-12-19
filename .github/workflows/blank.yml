@@ -10,8 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Unzip and list files
+      - name: Check repo files and ZIP
         run: |
-          unzip -o "DFROOT MY.zip" -d project_files
-          find project_files -maxdepth 3
-          
+          ls -la
+          find . -maxdepth 3 -iname "*.zip"
+          unzip -o "DFROOT MY.zip" -d project_files || true
+          find project_files -maxdepth 3 || true
