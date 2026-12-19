@@ -1,4 +1,4 @@
-name: Inspect ZIP
+name: Build APK from ZIP
 
 on:
   workflow_dispatch:
@@ -6,13 +6,37 @@ on:
     branches: [ "main" ]
 
 jobs:
-  inspect:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Check repo files and ZIP
+
+      - name: Extract ZIP
         run: |
-          ls -la
-          find . -maxdepth 3 -iname "*.zip"
-          unzip -o "DFROOT MY.zip" -d project_files || true
-          find project_files -maxdepth 3 || true
+          mkdir -p app_src
+          unzip -o "DFROOT MY.zip" -d app_src
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Find Gradle project and build APK
+        run: |
+          GRADLEW=$(find app_src -maxdepth 4 -name "gradlew" | head -n 1)
+          if [ -z "$GRADLEW" ]; then
+            echo "لم أجد ملف gradlew داخل ZIP (قد يكون المشروع Flutter أو ويب وليس Android Gradle)."
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLEW")
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-apk
+          path: app_src/**/*.apk
