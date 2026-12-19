@@ -1,0 +1,15 @@
+name: Inspect ZIP
+
+on:
+  workflow_dispatch:
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip and list files
+        run: |
+          unzip -o "DFROOT MY.zip" -d project_files
+          find project_files -maxdepth 3
+          
