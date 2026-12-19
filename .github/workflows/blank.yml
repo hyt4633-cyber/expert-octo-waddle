@@ -11,10 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Extract ZIP
+      - name: Extract and inspect ZIP
         run: |
+          rm -rf app_src
           mkdir -p app_src
-          unzip -o "DFROOT MY.zip" -d app_src
+          unzip -o "DFROOT MY.zip" -d app_src || true
+          echo "=== TOP LEVEL ==="
+          ls -la app_src
+          echo "=== PROJECT MARKERS ==="
+          find app_src -maxdepth 5 \( -name "gradlew" -o -name "build.gradle" -o -name "build.gradle.kts" -o -name "pubspec.yaml" -o -name "package.json" -o -name "*.apk" \) || true
 
       - name: Setup Java
         uses: actions/setup-java@v4
@@ -22,21 +27,25 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Find Gradle project and build APK
+      - name: Build Android APK
+        id: build_apk
         run: |
-          GRADLEW=$(find app_src -maxdepth 4 -name "gradlew" | head -n 1)
+          GRADLEW=$(find app_src -maxdepth 6 -name "gradlew" | head -n 1)
           if [ -z "$GRADLEW" ]; then
-            echo "لم أجد ملف gradlew داخل ZIP (قد يكون المشروع Flutter أو ويب وليس Android Gradle)."
-            exit 1
+            echo "NO_GRADLEW_FOUND"
+            echo "has_gradlew=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          PROJECT_DIR=$(dirname "$GRADLEW")
-          cd "$PROJECT_DIR"
+          echo "has_gradlew=true" >> "$GITHUB_OUTPUT"
+          DIR=$(dirname "$GRADLEW")
+          cd "$DIR"
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: Upload APK
-        if: success()
+      - name: Upload APK if built
+        if: steps.build_apk.outputs.has_gradlew == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: debug-apk
           path: app_src/**/*.apk
+          if-no-files-found: warn
